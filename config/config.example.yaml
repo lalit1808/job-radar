@@ -1,0 +1,244 @@
+# Copy this file to config/config.yaml and edit it. config.yaml is git-ignored.
+# Every key here is read by src/settings.py.
+
+candidate:
+  profile_file: candidate_profile.txt
+  wanted: Data, analytics, BI, analytics engineering, data engineering, data science, AI/ML and AI automation roles, analyst
+    roles (business, product, commercial, risk, fraud, payments, compliance analytics, CRM), and IT/ERP/BI consulting or IT
+    analyst roles only when they are close to data work.
+  not_wanted: 'Pure software engineering: developer, backend, frontend, full-stack, Java/C#/.NET/PHP, mobile, DevOps, SRE,
+    cloud/infrastructure, network, IT support, QA/testing, pure sales or business development.'
+  domain_notes: Experience in e-commerce analytics (funnels, A/B tests, retention) should be credited for any consumer-tech,
+    marketplace or subscription business.
+  seniority: Mid-level candidate with about 4 years in data roles. Roles asking for up to 5 years are a fit; Head/Director
+    roles are a weaker fit.
+  work_authorization: EU citizen, no sponsorship needed.
+  cvs:
+    ENG: 'Engineering-leaning CV: pipelines, dbt, Airflow, SQL warehousing, data quality. Best for Analytics Engineer, Data
+      Engineer and BI Engineer roles.'
+    ANALYST: 'Analytics-leaning CV: dashboards, experimentation, funnels, stakeholder reporting. Best for Data, BI, Product
+      and Marketing analyst roles.'
+  cv_choice_rule: engineering-heavy JD -> ENG, analytics/commercial-heavy JD -> ANALYST
+locations:
+  scope: Wants roles inside the EU only (or remote within the EU).
+  countries:
+  - name: Germany
+    flag: 🇩🇪
+    priority: 1
+    note: currently based in Berlin
+    keywords:
+    - germany
+    - deutschland
+    - berlin
+    - munich
+    - hamburg
+  - name: Netherlands
+    flag: 🇳🇱
+    priority: 2
+    keywords:
+    - netherlands
+    - amsterdam
+    - rotterdam
+    - utrecht
+  default_priority: 3
+  default_label: rest of the EU or remote within the EU
+  local_sources: []
+  blocked_languages:
+  - dutch
+  - french
+industry_priority:
+  name: E-commerce
+  keywords:
+  - e-commerce
+  - ecommerce
+  - marketplace
+  - retail
+  - online shop
+title_filters:
+  always_exclude:
+  - site reliability
+  - sre
+  - devops
+  - dev ops
+  - backend
+  - back-end
+  - frontend
+  - front-end
+  - full stack
+  - full-stack
+  - fullstack
+  exclude:
+  - developer
+  - software engineer
+  - software engineering
+  - back end
+  - front end
+  - java
+  - c#
+  - .net
+  - dotnet
+  - asp.net
+  - php
+  - ruby
+  - golang
+  - rust
+  - kotlin
+  - swift
+  - ios
+  - android
+  - mobile engineer
+  - infrastructure
+  - platform engineer
+  - cloud engineer
+  - network
+  - sysadmin
+  - system administrator
+  - systems administrator
+  - qa engineer
+  - qa automation
+  - test automation
+  - quality assurance engineer
+  - embedded
+  - firmware
+  - security engineer
+  - programmer
+  - web engineer
+  keep_if_contains:
+  - data
+  - analytics
+  - analyst
+  - ai
+  - a.i.
+  - ml
+  - machine learning
+  - llm
+  - genai
+  - generative
+  - intelligence
+  - bi
+  - scientist
+  - science
+  - insights
+  - reporting
+  - automation
+  exclude_level:
+  - intern
+  - internship
+  - praktikum
+  - pflichtpraktikum
+  - werkstudent
+  - working student
+  - ausbildung
+  - apprentice
+  - trainee
+  - student
+extract:
+  strong_keywords:
+  - analyst
+  - analytics
+  - analytical
+  - data
+  - insight
+  - insights
+  - bi
+  - business intelligence
+  - reporting
+  - sql
+  - python
+  - dashboard
+  - tableau
+  - power bi
+  - looker
+  - scientist
+  - machine learning
+  - ml
+  - statistic
+  - etl
+  - dbt
+  - airflow
+  - quant
+  - quantitative
+  - kpi
+  support_keywords:
+  - intelligence
+  - report
+  - mi
+  - product
+  - business
+  - operations
+  - commercial
+  - pricing
+  - revenue
+  - growth
+  - crm
+  - marketing
+  - risk
+  - fraud
+  - payments
+  - strategy
+  - forecast
+  - planning
+  - research
+  - ai
+  - automation
+  - performance
+  - optimisation
+  - optimization
+  - pipeline
+  - decision
+  - consultant
+  - governance
+  - steward
+  - quality
+  - experimentation
+  - trading
+  - sportsbook
+  - digital
+  - ecommerce
+  - e-commerce
+  - retention
+  - lifecycle
+  - customer
+  - fp&a
+  - finance
+  - supply chain
+  - logistics
+  - engineer
+  arbeitnow:
+    enabled: true
+    max_pages: 10
+    min_relevance: 3
+  local_boards:
+    enabled: false
+    sources:
+    - keepmeposted
+    - konnekt
+    - jobhound
+    days_old_initial: 21
+    days_old_daily: 3
+    max_detail_per_source: 20
+    max_other_per_source: 6
+tiers:
+  field_relevance: 3
+  field_similarity: 0.72
+dedupe:
+  similarity: 0.93
+  title_overlap: 0.75
+scoring:
+  model: claude-haiku-5-5
+  prompt_version: v1
+  daily_cap: 60
+  max_job_age_days: 30
+  evidence_chunks: 6
+alerts:
+  min_maybe_score: 45
+  min_maybe_score_priority1: 35
+  max_per_other_country: 2
+  other_countries_apply_only: true
+profile_index:
+  skip_sections:
+  - TARGET ROLES
+  - NOT LOOKING FOR
+schedule:
+  run_time: 07:00
+  timezone: Europe/Berlin

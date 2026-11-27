@@ -1,0 +1,9 @@
+anthropic
+python-dotenv
+fastembed
+pyyaml
+pandas
+numpy
+requests
+sqlalchemy
+psycopg2-binary

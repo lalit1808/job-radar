@@ -1,0 +1,35 @@
+CANDIDATE: Alex Example
+Location: Berlin, Germany (EU citizen)
+Experience: 4 years in data roles
+Seniority: mid-level
+
+SUMMARY
+Data analyst turned analytics engineer. Builds SQL models, dbt pipelines and dashboards that teams use for weekly decisions.
+
+TARGET ROLES
+Analytics Engineer, Data Analyst, BI Engineer
+
+NOT LOOKING FOR
+Pure software engineering, DevOps, sales
+
+SKILLS
+- SQL (PostgreSQL, Snowflake), Python (pandas), dbt, Airflow
+- Dashboards in Looker and Tableau
+- A/B testing, funnel and retention analysis
+
+EXPERIENCE
+Analytics Engineer | Example Shop GmbH | 2023 - present
+- Built dbt models for orders, customers and marketing spend used by 40 analysts
+- Moved daily reporting from spreadsheets to Airflow-scheduled SQL pipelines
+- Set up data quality tests that catch broken source loads before reports go out
+
+Data Analyst | Example Marketplace | 2021 - 2023
+- Ran funnel and cohort analyses that guided checkout redesign
+- Built Looker dashboards for marketing performance and retention
+
+PROJECTS
+Personal job radar
+- Built an AI pipeline that scores job ads against my CV and sends daily Telegram alerts
+
+EDUCATION
+- MSc Data Science, Example University

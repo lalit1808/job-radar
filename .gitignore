@@ -1,0 +1,11 @@
+.env
+config/config.yaml
+config/candidate_profile.txt
+logs/
+models/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.csv
+.venv/
+.idea/
