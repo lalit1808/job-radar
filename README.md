@@ -1,107 +1,194 @@
 # Job Radar
 
-An AI job-search pipeline that finds new jobs every morning, scores each one against your CV with an LLM, and sends the best matches to Telegram with buttons to track what you did.
+[![tests](https://github.com/lalit1808/job-radar/actions/workflows/tests.yml/badge.svg)](https://github.com/lalit1808/job-radar/actions/workflows/tests.yml)
+![Python 3.11](https://img.shields.io/badge/python-3.11-blue)
+![Airflow](https://img.shields.io/badge/orchestration-Airflow-017CEE)
+![pgvector](https://img.shields.io/badge/vector%20DB-pgvector-336791)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-Everything personal (target roles, countries, languages, CVs, thresholds, schedule) lives in one file: `config/config.yaml`. No code changes needed to use it for your own search.
+**An AI job-search pipeline that reads new job ads every morning, scores each one against your CV, and sends only the ones worth your time to Telegram.**
 
-## What it does
+Each alert says how well you fit, which CV version to send, what's missing, and, on request, 2-3 "why me" points pulled from your own CV with retrieval (RAG), so nothing is made up.
+
+Everything personal (target roles, countries, languages, CVs, thresholds, schedule) lives in one YAML file. No code changes are needed to run it for your own search.
+
+## How it works
 
 ```mermaid
 flowchart LR
-    A[Arbeitnow API] --> R[(raw_jobs)]
-    B[Local job boards via Apify] --> R
-    R --> L[Load + exact dedupe]
-    L --> E[Embed jobs + semantic dedupe + tiering]
-    P[Your CV profile] --> I[CV index in pgvector]
-    I --> E
-    E --> S[LLM scoring with RAG evidence]
-    I --> S
-    S --> T[Telegram alerts]
-    T --> U[Buttons: Applied / Later / No / Why me]
-    U --> D[(actions)]
+    subgraph S["1 Sources"]
+        direction TB
+        A1["Arbeitnow API"]
+        A2["Local boards<br/>via Apify"]
+    end
+    subgraph F["2 Filter"]
+        direction TB
+        B1["Keyword relevance"] --> B2["Title filters"] --> B3["LLM screen"]
+    end
+    subgraph P["3 Prepare"]
+        direction TB
+        C1["Dedupe"] --> C2["Embed locally"] --> C3["Tiering"]
+    end
+    subgraph A["4 Score with RAG"]
+        direction TB
+        D1[("CV chunks<br/>pgvector")] --> D2["Retrieve evidence"] --> D3["Claude scores<br/>+ why me"]
+    end
+    subgraph D["5 Deliver"]
+        direction TB
+        E1["Telegram digest"] --> E2["Buttons"] --> E3[("actions")]
+    end
+    S --> F --> P --> A --> D
 ```
 
-- **Extract**: pulls jobs from the Arbeitnow API and (optionally) local job boards through Apify scrapers, with a cheap listing pass first and full details only for promising roles.
-- **Filter**: keyword relevance, title filters (drops pure software engineering, DevOps etc.), and an LLM screen for borderline listings.
-- **Dedupe**: exact key match on title + company, then embedding similarity combined with title overlap to catch reposts.
-- **Tier**: jobs in your field, jobs in your priority industry, everything else.
-- **Score**: Claude rates each job 0-100, picks which of your CVs to send, and writes 2-3 "why me" points using only evidence retrieved from your CV (RAG).
-- **Alert**: a daily Telegram digest, ordered by verdict and country priority, with blocked-language and per-country limits.
-- **Track**: Telegram buttons write to Postgres, so you get `/stats` and `/later` lists for free.
+1. **Collect** jobs from the Arbeitnow API and, optionally, local job boards through Apify scrapers. Full job descriptions are fetched only for promising listings.
+2. **Filter** cheaply first: keyword relevance, title rules (drops pure software engineering, DevOps, internships), and an LLM screen for borderline listings.
+3. **Prepare**: exact and semantic deduplication catch reposts, local embeddings measure CV similarity, and each job is tiered (your field, your priority industry, other).
+4. **Score** with Claude, up to a daily cap. Each job gets a 0-100 fit score, a verdict, a recommended CV and gaps, plus "why me" points grounded in CV evidence retrieved from pgvector.
+5. **Deliver** a ranked Telegram digest with buttons. Your taps are stored, so `/stats` and `/later` work and the data is ready for tuning.
 
-Stack: Airflow, Postgres + pgvector, fastembed (`bge-small-en-v1.5`), Anthropic Claude, Telegram Bot API, Docker.
+More diagrams (DAG, RAG sequence, tiering logic, data model) are in **[docs/architecture.md](docs/architecture.md)**.
+
+## What an alert looks like
+
+```text
+🎯 Job Radar: 3 apply · 5 maybe · 4 in Germany
+
+1/8 🇩🇪 82 · APPLY · CV ENG
+Analytics Engineer
+Example GmbH · Berlin · 2d
+✅ dbt modelling
+✅ Airflow orchestration
+✅ SQL warehousing
+❌ No Snowflake experience
+Open job
+[✅ Applied] [⏳ Later] [❌ No]
+[📝 Why me]
+```
+
+Tapping **Why me** replies with reusable points, for example: *"Built dbt models for orders and marketing spend used by 40 analysts, matching the modelling focus of this role."*
+
+## Features
+
+- **One config file** for roles, countries, languages, CV variants, filters, limits and schedule
+- **RAG "why me" points** that may only use facts from your CV
+- **CV recommendation** per job when you keep more than one CV
+- **Cost controls**: rules and local embeddings run before any LLM call, plus a daily scoring cap
+- **Deduplication** across sources and reposts
+- **Language and location rules**: drop jobs that need a language you don't speak, rank countries by priority
+- **Prompt versioning**: scores are stored per prompt version, so changes can be compared
+- **Full audit trail** in Postgres: raw extracts, scores, alerts, actions and per-step run logs
+- **Telegram bot** with buttons, undo, `/stats` and `/later`
+- **Tests and CI** on every push
+
+## Tech stack
+
+| Layer | Tool |
+|---|---|
+| Orchestration | Apache Airflow 2.10 (Docker) |
+| Storage and vectors | PostgreSQL 16 + pgvector |
+| Embeddings | fastembed, `BAAI/bge-small-en-v1.5` (runs locally on CPU) |
+| LLM | Anthropic Claude (Haiku by default) |
+| Scraping | Arbeitnow public API, Apify actors |
+| Delivery | Telegram Bot API |
 
 ## Quick start
 
-1. Clone and copy the templates:
+**You need:** [Docker Desktop](https://www.docker.com/products/docker-desktop/), an [Anthropic API key](https://console.anthropic.com/), and a Telegram bot token from [@BotFather](https://t.me/BotFather). An [Apify](https://apify.com/) token is only needed for local job boards.
+
+1. **Clone and copy the templates**
    ```bash
+   git clone https://github.com/lalit1808/job-radar.git
+   cd job-radar
    cp .env.example .env
    cp config/config.example.yaml config/config.yaml
    cp config/example_profile.txt config/candidate_profile.txt
    ```
-2. Fill in `.env`: Anthropic API key, Telegram bot token (from @BotFather), Apify token if you use local boards.
-3. Edit `config/candidate_profile.txt` with your real experience, and `config/config.yaml` with your targets.
-4. Start it:
+   On Windows PowerShell, use `copy` instead of `cp`.
+
+2. **Fill in your details**
+   - `.env`: your API keys and an Airflow admin password
+   - `config/candidate_profile.txt`: your real experience (format below)
+   - `config/config.yaml`: target roles, countries, languages, CVs ([reference](docs/configuration.md))
+
+3. **Start it**
    ```bash
    docker compose up -d --build
    ```
-5. Send "hi" to your bot, then run alerts once to get your chat ID:
+   The first build takes about 5-10 minutes.
+
+4. **Connect Telegram**: send "hi" to your bot, then run:
    ```bash
-   docker compose exec airflow-scheduler bash -c "cd /opt/airflow/src && python send_alerts.py"
+   docker compose exec airflow-scheduler python /opt/airflow/src/send_alerts.py
    ```
-   Put the printed `TELEGRAM_CHAT_ID` in `.env` and run `docker compose up -d` again.
-6. Open Airflow at http://localhost:8081 and turn on `job_radar_daily`.
+   Copy the printed `TELEGRAM_CHAT_ID` into `.env`, then run `docker compose up -d`.
 
-## Configuration
+5. **Check the setup**
+   ```bash
+   docker compose exec airflow-scheduler python /opt/airflow/src/check_setup.py
+   ```
 
-All keys are in `config/config.example.yaml`. The main ones:
+6. **Run it**: open http://localhost:8081, log in, switch on `job_radar_daily`, and press ▶ to run it now. After that it runs every day at your `schedule.run_time`.
 
-| Section | What it controls |
-|---|---|
-| `candidate` | Roles you want and don't want, domain notes, seniority, work authorisation, your CV variants and how to choose between them |
-| `locations` | Countries in priority order (with keywords and flags), blocked languages, which sources count as your top country |
-| `industry_priority` | Industry that gets its own tier (e.g. iGaming, e-commerce) |
-| `title_filters` | Title words that drop a job, words that rescue it, and level words (intern, trainee) |
-| `extract` | Keyword lists, Arbeitnow pages, local board settings |
-| `dedupe` | Similarity and title-overlap thresholds |
-| `scoring` | Model, prompt version, daily cap, max job age, number of CV evidence chunks |
-| `alerts` | Minimum scores, per-country limits |
-| `schedule` | Daily run time and timezone |
+## Your CV profile
 
-Change `scoring.prompt_version` whenever you change scoring wording, so scores stay comparable.
+`config/candidate_profile.txt` is plain text. Use UPPERCASE section headers and `- ` bullets:
 
-### Your CV profile
+```text
+SUMMARY
+Analytics engineer building SQL models and dashboards.
 
-`candidate_profile.txt` is plain text. Use UPPERCASE section headers (`SUMMARY`, `SKILLS`, `EXPERIENCE`, `PROJECTS`) and `- ` bullets. Each bullet becomes one retrievable chunk, so write bullets as standalone facts. The index rebuilds automatically when the file changes.
+EXPERIENCE
+Analytics Engineer | Example Shop | 2023 - present
+- Built dbt models for orders and marketing spend used by 40 analysts
+- Moved daily reporting to Airflow-scheduled SQL pipelines
+```
 
-### Local job boards
+Each bullet becomes one retrievable piece of evidence, so write bullets as standalone facts. The index rebuilds automatically when the file changes. See [config/example_profile.txt](config/example_profile.txt) for a full example.
 
-`src/extract_jobs_malta.py` ships with three Malta boards (KeepMePosted, Konnekt, JobHound) via Apify actors. To use other boards, add an entry to `SOURCES` in that file with the actor ID and input format, then list it under `extract.local_boards.sources`. Set `extract.local_boards.enabled: false` to use Arbeitnow only.
+## Project structure
 
-## Data model
-
-| Table / view | Purpose |
-|---|---|
-| `raw_jobs` | Every extracted job before loading |
-| `raw_malta_listings` | Every local-board listing with relevance, similarity, tier and LLM screen result |
-| `jobs` | Clean, deduplicated jobs with embedding, tier and country priority |
-| `profile_chunks` | Your CV chunks with embeddings |
-| `scores` | LLM output per job and prompt version |
-| `alerts` / `actions` | What was sent and what you did with it |
-| `runs` | Row counts and errors per pipeline step |
-| `v_job_scores` | Latest score per job, ready for dashboards |
+```text
+job-radar/
+├── config/            config.example.yaml, example_profile.txt (your copies are git-ignored)
+├── dags/              Airflow DAG
+├── db/                Database init script
+├── docs/              Architecture, configuration, sources, troubleshooting
+├── src/
+│   ├── settings.py            Loads config.yaml
+│   ├── extract_jobs.py        Arbeitnow API
+│   ├── extract_jobs_malta.py  Apify job boards (two-stage scrape + LLM screen)
+│   ├── load_jobs.py           raw_jobs -> jobs with exact dedupe
+│   ├── embed_jobs.py          Embeddings, semantic dedupe, tiers
+│   ├── build_profile_index.py CV -> pgvector chunks
+│   ├── score_jobs.py          Claude scoring with RAG
+│   ├── send_alerts.py         Telegram digest
+│   ├── bot_listener.py        Buttons and commands
+│   └── check_setup.py         Setup diagnostics
+├── tests/
+└── docker-compose.yml
+```
 
 ## Costs
 
-Scoring uses Claude Haiku and is capped by `scoring.daily_cap`. Embeddings run locally. Apify usage depends on how many boards and queries you enable; check your Apify plan.
+- Embeddings run locally, so they cost nothing.
+- LLM cost scales with `scoring.daily_cap` (default 60 jobs/day) using a small model. See [Anthropic pricing](https://www.anthropic.com/pricing).
+- Arbeitnow is free. Apify costs depend on your plan and how many boards you enable.
 
-## Running tests
+## Documentation
 
-```bash
-pip install -r requirements-dev.txt
-pytest -q
-```
+- [Architecture and diagrams](docs/architecture.md)
+- [Configuration reference](docs/configuration.md)
+- [Adding a job source](docs/adding-a-source.md)
+- [Troubleshooting](docs/troubleshooting.md)
+- [Contributing](CONTRIBUTING.md)
+
+## Roadmap
+
+- Company career-page feeds for target employers
+- More job sources (e.g. Jooble)
+- Dashboard on top of the SQL views
+- Use Applied / No feedback to tune thresholds and evaluate scoring quality
 
 ## License
 
-MIT
+[MIT](LICENSE)
